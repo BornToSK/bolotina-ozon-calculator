@@ -5,4 +5,10 @@ import {defaultTariff} from './calculation/tariffs';
 import {defaultSettings} from './io/productDefaults';
 import './styles.css';
 const ermosh=new URLSearchParams(location.search).get("shop")==="ermosh";
-createRoot(document.getElementById('root')!).render(<React.StrictMode><App baseline={ermosh?{calculatorVersion:"1.0.0",name:"Ермошенко",savedAt:new Date().toISOString(),products:[],settings:defaultSettings,tariff:defaultTariff,tariffVersion:defaultTariff.version}:undefined}/></React.StrictMode>);
+const root=createRoot(document.getElementById('root')!);
+const render=()=>root.render(<React.StrictMode><App baseline={ermosh?{calculatorVersion:"1.0.0",name:"Ермошенко",savedAt:new Date().toISOString(),products:[],settings:defaultSettings,tariff:defaultTariff,tariffVersion:defaultTariff.version}:undefined}/></React.StrictMode>);
+
+if(ermosh&&location.hash.includes('ermoshSnapshot=')){
+ root.render(<p role='status'>Загрузка расчёта Ермошенко…</p>);
+ void import('./io/sharedSnapshot').then(m=>m.restoreSharedSnapshot(location.hash)).then(render).catch(()=>root.render(<p role='alert'>Не удалось открыть сохранённый расчёт. Проверьте ссылку и обновите страницу.</p>));
+}else render();

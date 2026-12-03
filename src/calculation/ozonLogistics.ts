@@ -22,10 +22,11 @@ export function logistics(p:ProductInput,price:number,t:Tariff){
  const b=p.buyoutPercent/100,non=1-b;
  const forward=f/sum/b*t.logisticsCoefficients.forward;
  const reverse=r/sum*non/b*t.logisticsCoefficients.reverse;
+ const sortingTransfer=(p.fulfillment==="FBS"?(p.sortingTransferPerReturn??0):0)*non/b;
  const processing=t.returns.processing*non/b;
  const returnPackaging=p.returnPackagingTariff*p.returnPackagingPercent/100*non/b;
  const pvz=Math.min(price*p.pvzPercent/100,t.additionalFees.pvzCap)/b;
  if(p.fulfillment==='FBS'&&!(p.fbsPoint in t.FBS.intake))throw Error('Неизвестная точка сдачи FBS');
  const intake=p.fulfillment==='FBS'?t.FBS.intake[p.fbsPoint]/b:p.freeFboIntake?0:Math.min(t.FBO.intakeCap,t.FBO.intakeBase+Math.max(0,Math.ceil(upperVolume(t.volumes[vi]))-1)*t.FBO.intakePerLiter);
- return {forward,reverse,processing,returnPackaging,pvz,intake,quoted:!!quote,total:forward+reverse+processing+returnPackaging+pvz};
+ return {sortingTransfer,forward,reverse,processing,returnPackaging,pvz,intake,quoted:!!quote,total:forward+reverse+processing+returnPackaging+pvz+sortingTransfer};
 }

@@ -1,4 +1,5 @@
 export interface ProductInput {
+ sortingTransferPerReturn?:number;
  sku:string; name?:string; fulfillment:'FBO'|'FBS'; shipmentScheme:string; category?:string;
  sellerPrice:number; discountPercent:number; coinvestPercent:number; costPrice:number;
  extraPackagingCost:number; extraPackagingPercent:number; returnPackagingTariff:number; returnPackagingPercent:number;
@@ -18,6 +19,7 @@ export interface Tariff {
  volumes:string[]; origins:string[]; destinations:string[]; routes:(number|null)[][][]; lowPriceRoutes:(number|null)[][][];
  fallback:number[]; lowPriceFallback:number[]; nearest:number[][]; shares:Record<string,number>;
  FBO:{intakeBase:number;intakePerLiter:number;intakeCap:number};
+ fbsDispatch?:{point:string;speed:string;penaltyPercent:number;latePercent:number;cap:number};
  FBS:{intake:Record<string,number>;speedPP:Record<string,number>};
  commissions:{low:number;medium:number;categories:Record<string,{FBO:number;FBS:number}>};
  logisticsCoefficients:{forward:number;reverse:number}; returns:{processing:number};

@@ -1,7 +1,7 @@
 import type {ProductInput,Result,Tariff} from './types';
 import {defaultTariff} from './tariffs';
 import {validateProduct} from './validation';
-import {commission} from './ozonCommission';
+import {commission,dispatchPenalty} from './ozonCommission';
 import {logistics} from './ozonLogistics';
 import {advertising} from './advertising';
 import {taxes} from './taxes';
@@ -18,7 +18,10 @@ export function calculate(p:ProductInput,t:Tariff=defaultTariff):Result {
  const marketplace=comm+acquiring+l.total+l.intake+ads.buyout+crossDock;
  const expenses=marketplace+p.costPrice+packaging+insurance+indirect+skuExpenses+p.otherUnitExpenses;
  const vatServices=comm+l.forward+ads.buyout+crossDock+(p.fulfillment==='FBO'?l.intake:0);
- const tax=taxes(p,price,buyerPrice,marketplace,vatServices,expenses,l.quoted?.99*(vatServices+l.reverse):marketplace);
+ const penalty=dispatchPenalty(p,price,t);
+ const decemberProfile=t.fbsDispatch&&p.fulfillment==="FBS";
+ const coverage=decemberProfile?.99*(comm-price*(t.FBS.speedPP[p.fbsSpeed]??0)/100-penalty+l.forward+l.reverse+ads.buyout+l.intake):l.quoted?.99*(vatServices+l.reverse):marketplace;
+ const tax=taxes(p,price,buyerPrice,marketplace,vatServices,expenses,coverage);
  const expensesBeforeTax=expenses+tax.contributions,totalExpenses=expensesBeforeTax+tax.total,profit=price-totalExpenses;
  const margin=price>0?profit/price*100:0,investment=p.costPrice+crossDock;
  const roi=investment>0?profit/investment*100:null;
@@ -29,8 +32,8 @@ export function calculate(p:ProductInput,t:Tariff=defaultTariff):Result {
  trace('profit','Цена после скидки − все расходы, включая налоги',{price,totalExpenses,profit});
  trace('margin','Прибыль / цена после скидки × 100',{profit,price,margin});
  trace('roi','Прибыль / (себестоимость + кросс-докинг) × 100',{profit,investment,roi});
- trace('commission','Цена × (ставка − отсрочка + поправка FBS) / 100',{price,rate:p.commissionPercent,speedPP:p.fulfillment==='FBS'?t.FBS.speedPP[p.fbsSpeed]??0:0,commission:comm});
- trace('logistics','Прямая / выкуп + обратная × (1−выкуп) / выкуп + обработка + доупаковка возвратов + ПВЗ',{forward:l.forward,reverse:l.reverse,processing:l.processing,returnPackaging:l.returnPackaging,pvz:l.pvz,total:l.total});
+ trace('commission','Цена × (ставка − отсрочка + поправка FBS) / 100 + штраф',{price,rate:p.commissionPercent,speedPP:p.fulfillment==='FBS'?t.FBS.speedPP[p.fbsSpeed]??0:0,penalty,commission:comm});
+ trace('logistics','Прямая / выкуп + обратная × (1−выкуп) / выкуп + обработка + доупаковка возвратов + ПВЗ + доставка до СЦ',{forward:l.forward,reverse:l.reverse,processing:l.processing,returnPackaging:l.returnPackaging,pvz:l.pvz,sortingTransfer:l.sortingTransfer,total:l.total});
  trace('advertising','Цена × ДРР / выкуп',{price,drr:p.drrPercent,buyout:p.buyoutPercent,perOrder:ads.order,perBuyout:ads.buyout});
  trace('tax','Налог по выбранному режиму + НДС к уплате',{buyerPrice,premium:tax.premium,rate:p.taxRatePercent,outputVat:tax.outputVat,inputVat:tax.inputVat,incomeTax:tax.incomeTax,vat:tax.vat,contributions:tax.contributions});
  trace('totalExpenses','Комиссия + эквайринг + логистика + приёмка + реклама + товар + упаковка + страхование + кросс-докинг + прочие + взносы + налоги',{marketplace,cost:p.costPrice,packaging,insurance,indirect,skuExpenses,other:p.otherUnitExpenses,contributions:tax.contributions,tax:tax.total,totalExpenses});
