@@ -1,3 +1,4 @@
+import {raiseStorefrontPrice} from '../calculation/storefrontPrice';
 import {decodeReferenceLink} from './referenceLink';
 import {gunzipSync,strFromU8} from 'fflate';
 import {storageKey,validateSaved} from './storage';
@@ -10,16 +11,28 @@ export async function restoreSharedSnapshot(fragment:string,ermosh:boolean){
   if(!keyText)return;
   const marker=storageKey+':snapshot:2026-12-04';
   const fullSourceMarker=marker+':full-source';
-  const applyMarker=params.get('apply')==='dec4'?fullSourceMarker+':direct':fullSourceMarker;
+  const raisePrices=params.get('apply')==='storefront100';
+  const applyMarker=raisePrices?marker+':storefront100':params.get('apply')==='dec4'?fullSourceMarker+':direct':fullSourceMarker;
   const prior=localStorage.getItem(storageKey);
   if(!localStorage.getItem(applyMarker)||!prior){
-   const snapshot=await readSnapshot(keyText,'bolotina-20261204.bin');
+   let snapshot=await readSnapshot(keyText,'bolotina-20261204.bin');
+   if(raisePrices){
+
+    if(prior){
+     const raw=JSON.parse(prior);
+     if(raw.products?.length)snapshot=validateSaved(raw);
+    }
+    if(snapshot.appliedStorefrontIncrease!==applyMarker){
+     snapshot={...snapshot,appliedStorefrontIncrease:applyMarker,products:snapshot.products.map(product=>raiseStorefrontPrice(product,snapshot.tariff,100))};
+    }
+   }
    if(prior)localStorage.setItem(applyMarker+':backup',prior);
    localStorage.setItem(storageKey,JSON.stringify(snapshot));
    localStorage.setItem(storageKey+'-additions-2026-10-09','applied');
    localStorage.setItem(marker,'1');
    localStorage.setItem(fullSourceMarker,'1');
    localStorage.setItem(applyMarker,'1');
+   if(raisePrices)localStorage.setItem(fullSourceMarker+':direct','1');
   }
   history.replaceState(null,'',location.pathname+location.search);
   return;
