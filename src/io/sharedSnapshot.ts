@@ -8,33 +8,15 @@ export async function restoreSharedSnapshot(fragment:string,ermosh:boolean){
   const keyText=params.get('bolotinaSnapshot');
   if(!keyText)return;
   const marker=storageKey+':snapshot:2026-12-04';
-  const priceMarker=marker+':verified-prices';
+  const fullSourceMarker=marker+':full-source';
   const prior=localStorage.getItem(storageKey);
-  if(!localStorage.getItem(priceMarker)||!prior){
+  if(!localStorage.getItem(fullSourceMarker)||!prior){
    const snapshot=await readSnapshot(keyText,'bolotina-20261204.bin');
-   let existing;
-   if(prior){
-    try{existing=validateSaved(JSON.parse(prior));}
-    catch{/* Unreadable local data is still backed up before loading. */}
-   }
-   let data=snapshot;
-   if(existing&&localStorage.getItem(marker)){
-    const sourcePrices=new Map(snapshot.products.map(p=>[p.sku,p.sellerPrice]));
-    data={...existing,products:existing.products.map(p=>{
-     const sellerPrice=sourcePrices.get(p.sku);
-     return sellerPrice===undefined||sellerPrice===p.sellerPrice?p:{...p,sellerPrice};
-    })};
-   }else if(existing){
-    const names=new Map(existing.products.map(p=>[p.sku,p.name]));
-    data.products=data.products.map(p=>({...p,name:names.get(p.sku)||p.name}));
-    const available=new Set(data.products.map(p=>p.sku));
-    data.markedSkus=[...new Set([...(data.markedSkus??[]),...(existing.markedSkus??[]).filter(sku=>available.has(sku))])];
-   }
-   if(prior)localStorage.setItem((localStorage.getItem(marker)?priceMarker:marker)+':backup',prior);
-   localStorage.setItem(storageKey,JSON.stringify(data));
+   if(prior)localStorage.setItem(fullSourceMarker+':backup',prior);
+   localStorage.setItem(storageKey,JSON.stringify(snapshot));
    localStorage.setItem(storageKey+'-additions-2026-10-09','applied');
    localStorage.setItem(marker,'1');
-   localStorage.setItem(priceMarker,'1');
+   localStorage.setItem(fullSourceMarker,'1');
   }
   history.replaceState(null,'',location.pathname+location.search);
   return;
