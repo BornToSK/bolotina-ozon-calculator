@@ -1,3 +1,4 @@
+import {decodeReferenceLink} from './referenceLink';
 import {gunzipSync,strFromU8} from 'fflate';
 import {storageKey,validateSaved} from './storage';
 
@@ -51,4 +52,12 @@ async function readSnapshot(keyText:string,file:string){
  const bytes=new Uint8Array(await response.arrayBuffer());
  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
  return validateSaved(JSON.parse(strFromU8(gunzipSync(new Uint8Array(plain)))));
+}
+
+export async function loadBolotinaReference(link:string){
+ const config=decodeReferenceLink(link);
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(config)));
+ const key=btoa(String.fromCharCode(...new Uint8Array(digest)));
+ try{return await readSnapshot(key,'bolotina-source-20261204.bin');}
+ catch(e){if(e instanceof DOMException&&e.name==='OperationError')throw Error('Вставьте ссылку исходного расчёта Болотиной от 04.12.2026');throw e;}
 }
