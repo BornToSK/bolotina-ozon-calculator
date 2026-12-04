@@ -2,19 +2,36 @@ import {gunzipSync,strFromU8} from 'fflate';
 import {storageKey,validateSaved} from './storage';
 
 // The decryption key lives in the URL fragment and is never sent to Pages.
-export async function restoreSharedSnapshot(fragment:string){
+export async function restoreSharedSnapshot(fragment:string,ermosh:boolean){
+ const params=new URLSearchParams(fragment.slice(1));
+ if(!ermosh){
+  const keyText=params.get('bolotinaSnapshot');
+  if(!keyText)return;
+  const marker=storageKey+':snapshot:2026-12-04';
+  const prior=localStorage.getItem(storageKey);
+  if(!localStorage.getItem(marker)||!prior){
+   const data=await readSnapshot(keyText,'bolotina-20261204.bin');
+   if(prior){
+    localStorage.setItem(marker+':backup',prior);
+    try{
+     const existing=validateSaved(JSON.parse(prior));
+     const available=new Set(data.products.map(p=>p.sku));
+     data.markedSkus=[...new Set([...(data.markedSkus??[]),...(existing.markedSkus??[]).filter(sku=>available.has(sku))])];
+    }catch{/* The original data remains available in the backup. */}
+   }
+   localStorage.setItem(storageKey,JSON.stringify(data));
+   localStorage.setItem(storageKey+'-additions-2026-10-09','applied');
+   localStorage.setItem(marker,'1');
+  }
+  history.replaceState(null,'',location.pathname+location.search);
+  return;
+ }
  const keyText=new URLSearchParams(fragment.slice(1)).get('ermoshSnapshot');
  if(!keyText)return;
  const storage=storageKey+':ermosh', marker=storage+':snapshot:2026-12-03';
  const marksMarker=marker+':motivation-v2';
  if(!localStorage.getItem(marksMarker)||!localStorage.getItem(storage)){
-  const keyBytes=Uint8Array.from(atob(keyText.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
-  const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
-  const response=await fetch(import.meta.env.BASE_URL+'snapshots/ermosh-20261203.bin?v=2');
-  if(!response.ok)throw Error('Не удалось скачать расчёт');
-  const bytes=new Uint8Array(await response.arrayBuffer());
-  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
-  const data=validateSaved(JSON.parse(strFromU8(gunzipSync(new Uint8Array(plain)))));
+  const data=await readSnapshot(keyText,'ermosh-20261203.bin?v=2');
   const prior=localStorage.getItem(storage);
   if(prior&&localStorage.getItem(marker)){
    const existing=validateSaved(JSON.parse(prior));
@@ -29,4 +46,14 @@ export async function restoreSharedSnapshot(fragment:string){
   localStorage.setItem(marksMarker,'1');
  }
  history.replaceState(null,'',location.pathname+location.search);
+}
+
+async function readSnapshot(keyText:string,file:string){
+ const keyBytes=Uint8Array.from(atob(keyText.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
+ const response=await fetch(import.meta.env.BASE_URL+'snapshots/'+file);
+ if(!response.ok)throw Error('Не удалось скачать расчёт');
+ const bytes=new Uint8Array(await response.arrayBuffer());
+ const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+ return validateSaved(JSON.parse(strFromU8(gunzipSync(new Uint8Array(plain)))));
 }
