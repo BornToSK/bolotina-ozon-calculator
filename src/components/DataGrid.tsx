@@ -1,6 +1,8 @@
 import {memo,useMemo,useState} from 'react';
 import {flexRender,getCoreRowModel,getSortedRowModel,useReactTable,type Cell,type ColumnDef,type Row,type SortingState} from '@tanstack/react-table';
-import type {BusinessSettings,ProductInput,Result} from '../calculation/types';
+import type {BusinessSettings,ProductInput,Result,Tariff} from '../calculation/types';
+import MarginInput from './MarginInput';
+import {targetPriceInKopeks} from '../calculation/breakEven';
 import NumberInput from './NumberInput';
 import {fmt,pct,rub} from '../ui';
 import {Copy,ClipboardPaste,Columns3,ArrowDownToLine} from 'lucide-react';
@@ -22,7 +24,7 @@ const GridBodyRow=memo(function GridBodyRow({row,selected,layout}:BodyRowProps){
  })}</tr>;
 },(previous,next)=>previous.row.original.p===next.row.original.p&&previous.row.original.r===next.row.original.r&&previous.row.original.marked===next.row.original.marked&&previous.selected===next.selected&&previous.settings===next.settings&&previous.layout===next.layout&&previous.update===next.update);
 export function marginClass(m:number,s:BusinessSettings){return m<0?'loss':m<s.yellowMargin?'bad':m<s.targetMargin?'caution':'good';}
-export default function DataGrid({rows,settings,update,selected,setSelected,open,onPaste,onCopy,onFill}:{rows:GridRow[];settings:BusinessSettings;update:(sku:string,field:keyof ProductInput,value:any)=>void;selected:Set<string>;setSelected:(s:Set<string>)=>void;open:(sku:string)=>void;onPaste:(text:string)=>void;onCopy:()=>void;onFill:()=>void}){
+export default function DataGrid({rows,settings,tariff,update,selected,setSelected,open,onPaste,onCopy,onFill}:{rows:GridRow[];tariff:Tariff;settings:BusinessSettings;update:(sku:string,field:keyof ProductInput,value:any)=>void;selected:Set<string>;setSelected:(s:Set<string>)=>void;open:(sku:string)=>void;onPaste:(text:string)=>void;onCopy:()=>void;onFill:()=>void}){
  const [sorting,setSorting]=useState<SortingState>([]),[visibility,setVisibility]=useState({}),[showColumns,setShowColumns]=useState(false);
  const columns=useMemo<ColumnDef<GridRow>[]>(()=>{
  const input=(field:keyof ProductInput,label:string,size=104):ColumnDef<GridRow>=>({id:field,header:label,size,accessorFn:row=>row.p[field],cell:({row})=><span className={field==='drrPercent'&&row.original.p.drrPercent>settings.maxDrr?'drr-warning':''}><NumberInput label={`${row.original.p.sku} ${label}`} value={row.original.p[field] as number|null} nullable={['monthlySales','stockUnits'].includes(field)} onChange={n=>update(row.original.p.sku,field,n)}/></span>});
@@ -32,8 +34,15 @@ export default function DataGrid({rows,settings,update,selected,setSelected,open
  {id:'sku',header:'SKU',size:128,accessorFn:row=>row.p.sku,cell:({row})=><span className="sku-cell">{row.original.marked&&<span className="sku-mark-dot" role="img" aria-label="Артикул из вашего списка" title="Артикул из вашего списка"/>}<button className="sku-link" onClick={()=>open(row.original.p.sku)}>{row.original.p.sku}</button></span>},
  {id:'name',header:'Название',size:180,accessorFn:row=>row.p.name,cell:({row})=><input aria-label={`${row.original.p.sku} Название`} placeholder="Без названия" value={row.original.p.name??''} onChange={e=>update(row.original.p.sku,'name',e.target.value)}/>},
  {id:'fulfillment',header:'Схема',size:84,accessorFn:row=>row.p.fulfillment,cell:({row})=><select aria-label={`${row.original.p.sku} Схема`} value={row.original.p.fulfillment} onChange={e=>update(row.original.p.sku,'fulfillment',e.target.value)}><option>FBS</option><option>FBO</option></select>},
- input('sellerPrice','Цена, ₽',112),result('buyerPrice','Цена на витрине'),result('margin','Маржа',true),input('costPrice','Себест., ₽'),input('discountPercent','Скидка, %'),input('coinvestPercent','Соинвест, %'),input('commissionPercent','Комиссия, %'),input('volumeLiters','Объём, л'),input('buyoutPercent','Выкуп, %'),input('drrPercent','ДРР, %'),result('commission','Комиссия, ₽'),result('logistics','Логистика'),result('advertising','Реклама'),result('tax','Налоги'),result('totalExpenses','Все расходы'),result('profit','Прибыль / ед.'),result('roi','ROI',true),input('monthlySales','Продажи / мес.'),result('monthlyProfit','Прибыль / мес.'),input('stockUnits','Остаток, шт.')];
- },[rows,settings,selected,setSelected,update,open]);
+ input('sellerPrice','Цена, ₽',112),result('buyerPrice','Цена на витрине'),{id:'margin',header:'Маржа',size:115,accessorFn:row=>row.r.margin,cell:({row})=>{
+  const {p,r}=row.original;
+  return <MarginInput sku={p.sku} value={r.margin} color={marginClass(r.margin,settings)} formula={r.traces.margin.formula} onApply={target=>{
+   const price=targetPriceInKopeks(p,tariff,target);
+   if(price===null)throw Error('При текущих расходах эта маржа недостижима');
+   if(price!==p.sellerPrice)update(p.sku,'sellerPrice',price);
+  }}/>;
+ }},input('costPrice','Себест., ₽'),input('discountPercent','Скидка, %'),input('coinvestPercent','Соинвест, %'),input('commissionPercent','Комиссия, %'),input('volumeLiters','Объём, л'),input('buyoutPercent','Выкуп, %'),input('drrPercent','ДРР, %'),result('commission','Комиссия, ₽'),result('logistics','Логистика'),result('advertising','Реклама'),result('tax','Налоги'),result('totalExpenses','Все расходы'),result('profit','Прибыль / ед.'),result('roi','ROI',true),input('monthlySales','Продажи / мес.'),result('monthlyProfit','Прибыль / мес.'),input('stockUnits','Остаток, шт.')];
+ },[rows,settings,tariff,selected,setSelected,update,open]);
  const table=useReactTable({data:rows,columns,getRowId:row=>row.p.sku,state:{sorting,columnVisibility:visibility},onSortingChange:setSorting,onColumnVisibilityChange:setVisibility,getCoreRowModel:getCoreRowModel(),getSortedRowModel:getSortedRowModel(),columnResizeMode:'onChange',defaultColumn:{minSize:65,maxSize:400}});
  const sticky=(id:string)=>['select','sku','name','fulfillment','sellerPrice','buyerPrice','margin'].includes(id);
  const left=(id:string)=>table.getVisibleLeafColumns().filter(c=>sticky(c.id)).slice(0,table.getVisibleLeafColumns().filter(c=>sticky(c.id)).findIndex(c=>c.id===id)).reduce((s,c)=>s+c.getSize(),0);
