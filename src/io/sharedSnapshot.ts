@@ -10,14 +10,16 @@ export async function restoreSharedSnapshot(fragment:string,ermosh:boolean){
   if(!keyText)return;
   const marker=storageKey+':snapshot:2026-12-04';
   const fullSourceMarker=marker+':full-source';
+  const applyMarker=params.get('apply')==='dec4'?fullSourceMarker+':direct':fullSourceMarker;
   const prior=localStorage.getItem(storageKey);
-  if(!localStorage.getItem(fullSourceMarker)||!prior){
+  if(!localStorage.getItem(applyMarker)||!prior){
    const snapshot=await readSnapshot(keyText,'bolotina-20261204.bin');
-   if(prior)localStorage.setItem(fullSourceMarker+':backup',prior);
+   if(prior)localStorage.setItem(applyMarker+':backup',prior);
    localStorage.setItem(storageKey,JSON.stringify(snapshot));
    localStorage.setItem(storageKey+'-additions-2026-10-09','applied');
    localStorage.setItem(marker,'1');
    localStorage.setItem(fullSourceMarker,'1');
+   localStorage.setItem(applyMarker,'1');
   }
   history.replaceState(null,'',location.pathname+location.search);
   return;
