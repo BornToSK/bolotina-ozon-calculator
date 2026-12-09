@@ -11,13 +11,23 @@ export async function restoreTestSnapshot(fragment:string){
  if(!keyText)return;
  const keyBytes=Uint8Array.from(atob(keyText.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
  const key=await crypto.subtle.importKey('raw',keyBytes,'AES-GCM',false,['decrypt']);
- const response=await fetch(import.meta.env.BASE_URL+'snapshots/test-20261209.b64');
+ const response=await fetch(new URL('snapshots/test-20261209.b64',new URL(import.meta.env.BASE_URL,location.origin)),{cache:'no-store'});
  if(!response.ok)throw Error('Не удалось скачать расчёт');
  const bytes=Uint8Array.from(atob((await response.text()).trim()),c=>c.charCodeAt(0));
  const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12)));
  let binary='';
  for(const byte of plain)binary+=String.fromCharCode(byte);
  const config=decodeReferenceLink('https://example.invalid/#gzdata='+btoa(binary));
+ return importTestConfig(config);
+}
+
+export function restoreTestSource(fragment:string){
+ const value=new URLSearchParams(fragment.slice(1)).get('testSource');
+ if(!value)throw Error('Нет данных для импорта');
+ return importTestConfig(decodeReferenceLink('https://example.invalid/#gzdata='+encodeURIComponent(value.replace(/ /g,'+'))));
+}
+
+function importTestConfig(config:ReturnType<typeof decodeReferenceLink>){
  const storage=storageKey+':test',marker=storage+':snapshot:2026-12-09';
  const raw=localStorage.getItem(storage);
  if(localStorage.getItem(marker)&&raw){const parsed=JSON.parse(raw);if(parsed.products?.length){history.replaceState(null,'',location.pathname+location.search);return;}}
