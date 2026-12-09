@@ -12,8 +12,12 @@ const render=()=>root.render(<React.StrictMode><App testMode={testMode} baseline
 
 const snapshotParam=ermosh?'ermoshSnapshot':'bolotinaSnapshot';
 const hasSnapshot=()=>!testMode&&new URLSearchParams(location.hash.slice(1)).has(snapshotParam);
-window.addEventListener('hashchange',()=>{if(hasSnapshot())location.reload();});
-if(hasSnapshot()){
+const hasTestSnapshot=()=>testMode&&new URLSearchParams(location.hash.slice(1)).has('testSnapshot');
+window.addEventListener('hashchange',()=>{if(hasSnapshot()||hasTestSnapshot())location.reload();});
+if(hasTestSnapshot()){
+ root.render(<p role='status'>Загрузка расчёта «Тест»…</p>);
+ void import('./io/testSnapshot').then(m=>m.restoreTestSnapshot(location.hash)).then(render).catch(()=>root.render(<p role='alert'>Не удалось импортировать расчёт «Тест». Проверьте ссылку и обновите страницу.</p>));
+}else if(hasSnapshot()){
  root.render(<p role='status'>Загрузка расчёта…</p>);
  void import('./io/sharedSnapshot').then(m=>m.restoreSharedSnapshot(location.hash,ermosh)).then(render).catch(()=>root.render(<p role='alert'>Не удалось открыть сохранённый расчёт. Проверьте ссылку и обновите страницу.</p>));
 }else render();
