@@ -1,5 +1,6 @@
 import {decodeReferenceLink,referenceProducts,appendNewProducts} from './referenceLink';
-import {storageKey,validateSaved} from './storage';
+import {validateSaved} from './storage';
+import {readTestCalculation,readTestRecord,saveTestImport} from './testStorage';
 import {defaultTariff} from '../calculation/tariffs';
 import {defaultSettings} from './productDefaults';
 import {calculate} from '../calculation/unitEconomics';
@@ -27,12 +28,12 @@ export function restoreTestSource(fragment:string){
  return importTestConfig(decodeReferenceLink('https://example.invalid/#gzdata='+encodeURIComponent(value.replace(/ /g,'+'))));
 }
 
-function importTestConfig(config:ReturnType<typeof decodeReferenceLink>){
- const storage=storageKey+':test',marker=storage+':snapshot:2026-12-09';
- const raw=localStorage.getItem(storage);
- if(localStorage.getItem(marker)&&raw){const parsed=JSON.parse(raw);if(parsed.products?.length){history.replaceState(null,'',location.pathname+location.search);return;}}
+async function importTestConfig(config:ReturnType<typeof decodeReferenceLink>){
+ const marker='snapshot:2026-12-09';
+ const saved=await readTestCalculation();
+ if(await readTestRecord(marker)&&saved?.products.length){history.replaceState(null,'',location.pathname+location.search);return;}
  const baseline:SavedCalculation={calculatorVersion:'1.0.0',name:'Тест',savedAt:new Date().toISOString(),products:[],settings:{...defaultSettings,targetMargin:15,yellowMargin:10},tariff:defaultTariff,tariffVersion:defaultTariff.version};
- const prior=raw&&JSON.parse(raw).products?.length?validateSaved(JSON.parse(raw)):baseline;
+ const prior=saved??baseline;
  // Keep the original encrypted source available only in the user's browser.
  // The existing October tariff does not model November trusted SC dispatch; map to ordinary SC and the 18h time band.
  const incoming=referenceProducts(config,config.rows.length,prior.tariff).map((p,i)=>{
@@ -46,9 +47,6 @@ function importTestConfig(config:ReturnType<typeof decodeReferenceLink>){
  const merged=appendNewProducts(prior.products,incoming);
  const next=validateSaved({...prior,products:merged.products,savedAt:new Date().toISOString()});
  next.products.forEach(p=>calculate(p,next.tariff));
- if(raw)localStorage.setItem(marker+':backup',raw);
- localStorage.setItem(marker+':source',JSON.stringify(config));
- localStorage.setItem(storage,JSON.stringify(next));
- localStorage.setItem(marker,'1');
+ await saveTestImport(next,saved,config,marker);
  history.replaceState(null,'',location.pathname+location.search);
 }
