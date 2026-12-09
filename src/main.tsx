@@ -4,12 +4,14 @@ import App from './App';
 import {defaultTariff} from './calculation/tariffs';
 import {defaultSettings} from './io/productDefaults';
 import './styles.css';
-const ermosh=new URLSearchParams(location.search).get("shop")==="ermosh";
+const shop=new URLSearchParams(location.search).get("shop");
+const ermosh=shop==="ermosh",testMode=shop==="test";
+if(testMode)document.title="Юнит-экономика Ozon — Тест";
 const root=createRoot(document.getElementById('root')!);
-const render=()=>root.render(<React.StrictMode><App baseline={ermosh?{calculatorVersion:"1.0.0",name:"Ермошенко",savedAt:new Date().toISOString(),products:[],settings:defaultSettings,tariff:defaultTariff,tariffVersion:defaultTariff.version}:undefined}/></React.StrictMode>);
+const render=()=>root.render(<React.StrictMode><App testMode={testMode} baseline={ermosh||testMode?{calculatorVersion:"1.0.0",name:testMode?"Тест":"Ермошенко",savedAt:new Date().toISOString(),products:[],settings:testMode?{...defaultSettings,targetMargin:15,yellowMargin:10}:defaultSettings,tariff:defaultTariff,tariffVersion:defaultTariff.version}:undefined}/></React.StrictMode>);
 
 const snapshotParam=ermosh?'ermoshSnapshot':'bolotinaSnapshot';
-const hasSnapshot=()=>new URLSearchParams(location.hash.slice(1)).has(snapshotParam);
+const hasSnapshot=()=>!testMode&&new URLSearchParams(location.hash.slice(1)).has(snapshotParam);
 window.addEventListener('hashchange',()=>{if(hasSnapshot())location.reload();});
 if(hasSnapshot()){
  root.render(<p role='status'>Загрузка расчёта…</p>);
