@@ -23,5 +23,5 @@ if(testMode){
  void Promise.resolve().then(()=>hasTestSnapshot()?(hasTestSource()?restoreTestSource(location.hash):restoreTestSnapshot(location.hash)):undefined).then(()=>readTestCalculation()).then(render).catch(error=>root.render(<main style={{margin:0,width:'100%',maxWidth:760,padding:24}}><h1>Не удалось импортировать расчёт «Тест»</h1><p role="alert">{error instanceof Error?error.message:String(error)}</p><p>Данные текущих расчётов не удалены. Можно открыть «Тест» без импорта и загрузить файл вручную.</p><a href="./?shop=test">Вернуться в «Тест» и повторить импорт</a></main>));
 }else if(hasSnapshot()){
  root.render(<p role='status'>Загрузка расчёта…</p>);
- void import('./io/sharedSnapshot').then(m=>m.restoreSharedSnapshot(location.hash,ermosh)).then(render).catch(()=>root.render(<p role='alert'>Не удалось открыть сохранённый расчёт. Проверьте ссылку и обновите страницу.</p>));
+ void import('./io/sharedSnapshot').then(m=>m.restoreSharedSnapshot(location.hash,ermosh)).then(()=>render()).catch(()=>root.render(<p role='alert'>Не удалось открыть сохранённый расчёт. Проверьте ссылку и обновите страницу.</p>));
 }else render();
