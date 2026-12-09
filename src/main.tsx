@@ -17,7 +17,7 @@ const hasTestSnapshot=()=>testMode&&(new URLSearchParams(location.hash.slice(1))
 window.addEventListener('hashchange',()=>{if(hasSnapshot()||hasTestSnapshot())location.reload();});
 if(hasTestSnapshot()){
  root.render(<p role='status'>Загрузка расчёта «Тест»…</p>);
- void import('./io/testSnapshot').then(m=>hasTestSource()?m.restoreTestSource(location.hash):m.restoreTestSnapshot(location.hash)).then(render).catch(error=>root.render(<main style={{margin:0,width:'100%',maxWidth:760,padding:24}}><h1>Не удалось импортировать расчёт «Тест»</h1><p role="alert">{error instanceof Error?error.message:String(error)}</p><p>Данные текущих расчётов не удалены. Можно открыть «Тест» без импорта и загрузить файл вручную.</p><a href="./?shop=test">Открыть «Тест»</a></main>));
+ void import('./io/testSnapshot').then(m=>hasTestSource()?m.restoreTestSource(location.hash):m.restoreTestSnapshot(location.hash)).then(render).catch(error=>root.render(<main style={{margin:0,width:'100%',maxWidth:760,padding:24}}><h1>Не удалось импортировать расчёт «Тест»</h1><p role="alert">{error instanceof Error?error.message:String(error)}</p><p>Данные текущих расчётов не удалены. Можно открыть «Тест» без импорта и загрузить файл вручную.</p><a href="./?shop=test">Вернуться в «Тест» и повторить импорт</a></main>));
 }else if(hasSnapshot()){
  root.render(<p role='status'>Загрузка расчёта…</p>);
  void import('./io/sharedSnapshot').then(m=>m.restoreSharedSnapshot(location.hash,ermosh)).then(render).catch(()=>root.render(<p role='alert'>Не удалось открыть сохранённый расчёт. Проверьте ссылку и обновите страницу.</p>));
