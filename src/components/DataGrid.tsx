@@ -50,7 +50,7 @@ export default function DataGrid({compare,rows,settings,tariff,update,selected,s
   cell:({row,getValue})=>{
    const fbs=row.original.p.fulfillment==='FBO';
    const value=getValue<number>();
-   return <span className={'metric '+marginClass(value,settings)} title={(fbs?'FBS · возвраты на Ozon · опоздания 32% · тариф 12h, без отдельной поправки на индекс 99':'FBO')+' · прибыль / цена продажи × 100%'}>{fbs?'FBS':'FBO'} {pct(value)}</span>;
+   return <span className={'metric '+marginClass(value,settings)} title={(fbs?'FBS · возвраты на Ozon · опоздания 32% · от 17,5 ч · сбор 3% · штраф 8% до 2 000 ₽ за опоздание':'FBO')+' · прибыль / цена продажи × 100%'}>{fbs?'FBS':'FBO'} {pct(value)}</span>;
   }
  } satisfies ColumnDef<GridRow>]:[]),input('costPrice','Себест., ₽'),input('discountPercent','Скидка, %'),input('coinvestPercent','Соинвест, %'),input('commissionPercent','Комиссия, %'),input('volumeLiters','Объём, л'),input('buyoutPercent','Выкуп, %'),input('drrPercent','ДРР, %'),result('commission','Комиссия, ₽'),result('logistics','Логистика'),result('advertising','Реклама'),result('tax','Налоги'),result('totalExpenses','Все расходы'),result('profit','Прибыль / ед.'),result('roi','ROI',true),input('monthlySales','Продажи / мес.'),result('monthlyProfit','Прибыль / мес.'),input('stockUnits','Остаток, шт.')];
  },[compare,rows,settings,tariff,selected,setSelected,update,open]);
