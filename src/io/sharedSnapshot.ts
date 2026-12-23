@@ -44,7 +44,7 @@ export async function restoreSharedSnapshot(fragment:string,ermosh:boolean){
  if(!localStorage.getItem(marker)||!prior){
   const data=await readSnapshot(keyText,'ermosh-v1476.bin');
   if(prior){
-   localStorage.setItem(marker+':backup',prior);
+   await archiveErmosh(marker,prior);
    const saved=JSON.parse(prior);
    const names=new Map<string,string>(saved.products?.map((p:{sku:string,name:string})=>[p.sku,p.name])??[]);
    for(const p of data.products)p.name=names.get(p.sku)||p.name;
@@ -73,4 +73,25 @@ export async function loadBolotinaReference(link:string){
  const key=btoa(String.fromCharCode(...new Uint8Array(digest)));
  try{return await readSnapshot(key,'bolotina-source-20261204.bin');}
  catch(e){if(e instanceof DOMException&&e.name==='OperationError')throw Error('Вставьте ссылку исходного расчёта Болотиной от 04.12.2026');throw e;}
+}
+async function archiveErmosh(marker:string,prior:string){
+ const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+  const req=indexedDB.open('ermosh-backups',1);
+  req.onupgradeneeded=()=>req.result.createObjectStore('copies');
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+ });
+ try{
+  const copies=Object.keys(localStorage).filter(k=>k.startsWith(storageKey+':ermosh:')&&(k.endsWith(':backup')||k.includes(':before-'))).map(k=>[k,localStorage.getItem(k)!]);
+  await new Promise<void>((resolve,reject)=>{
+   const tx=db.transaction('copies','readwrite');
+   tx.oncomplete=()=>resolve();
+   tx.onabort=()=>reject(tx.error);
+   const store=tx.objectStore('copies');
+   const stamp=Date.now();
+   store.put(prior,marker+':'+stamp);
+   for(const [key,value] of copies)store.put(value,key+':'+stamp);
+  });
+  for(const [key,value] of copies)if(localStorage.getItem(key)===value)localStorage.removeItem(key);
+ }finally{db.close();}
 }
