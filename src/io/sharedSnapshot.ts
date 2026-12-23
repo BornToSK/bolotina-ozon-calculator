@@ -39,22 +39,20 @@ export async function restoreSharedSnapshot(fragment:string,ermosh:boolean){
  }
  const keyText=new URLSearchParams(fragment.slice(1)).get('ermoshSnapshot');
  if(!keyText)return;
- const storage=storageKey+':ermosh', marker=storage+':snapshot:2026-12-03';
- const marksMarker=marker+':motivation-v2';
- if(!localStorage.getItem(marksMarker)||!localStorage.getItem(storage)){
-  const data=await readSnapshot(keyText,'ermosh-20261203.bin?v=2');
-  const prior=localStorage.getItem(storage);
-  if(prior&&localStorage.getItem(marker)){
-   const existing=validateSaved(JSON.parse(prior));
-   const available=new Set(existing.products.map(p=>p.sku));
-   existing.markedSkus=[...new Set([...(existing.markedSkus??[]),...(data.markedSkus??[]).filter(sku=>available.has(sku))])];
-   localStorage.setItem(storage,JSON.stringify(existing));
-  }else{
-   if(prior)localStorage.setItem(marker+':backup',prior);
-  localStorage.setItem(storage,JSON.stringify(data));
+ const storage=storageKey+':ermosh', marker=storage+':snapshot:v1476';
+ const prior=localStorage.getItem(storage);
+ if(!localStorage.getItem(marker)||!prior){
+  const data=await readSnapshot(keyText,'ermosh-v1476.bin');
+  if(prior){
+   localStorage.setItem(marker+':backup',prior);
+   const saved=JSON.parse(prior);
+   const names=new Map<string,string>(saved.products?.map((p:{sku:string,name:string})=>[p.sku,p.name])??[]);
+   for(const p of data.products)p.name=names.get(p.sku)||p.name;
+   const available=new Set(data.products.map(p=>p.sku));
+   data.markedSkus=[...new Set<string>([...(saved.markedSkus??[]),...(data.markedSkus??[])])].filter(k=>available.has(k));
   }
+  localStorage.setItem(storage,JSON.stringify(data));
   localStorage.setItem(marker,'1');
-  localStorage.setItem(marksMarker,'1');
  }
  history.replaceState(null,'',location.pathname+location.search);
 }
